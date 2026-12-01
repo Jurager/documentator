@@ -6,10 +6,13 @@ use Faker\Generator;
 
 class ExampleGenerator
 {
+    protected ?int $seed = null;
+
     public function __construct(protected Generator $faker) {}
 
     public function reset(?int $seed): void
     {
+        $this->seed = $seed;
         $this->faker->seed($seed);
     }
 
@@ -53,7 +56,7 @@ class ExampleGenerator
         return $responses;
     }
 
-    protected function valueForSchema(string $name, array $schema, array $components, int $items, array $references = [], int $ordinal = 1): mixed
+    protected function valueForSchema(string $name, array $schema, array $components, int $items, array $references = [], int $ordinal = 1, string $path = ''): mixed
     {
         if (array_key_exists('example', $schema)) {
             return $schema['example'];
@@ -65,20 +68,20 @@ class ExampleGenerator
                 return null;
             }
 
-            return $this->valueForSchema($name, $components[$key], $components, $items, [...$references, $reference], $ordinal);
+            return $this->valueForSchema($name, $components[$key], $components, $items, [...$references, $reference], $ordinal, $path);
         }
         if (! empty($schema['enum'])) {
             return $schema['enum'][0];
         }
         if (isset($schema['oneOf']) || isset($schema['anyOf'])) {
-            return $this->valueForSchema($name, ($schema['oneOf'] ?? $schema['anyOf'])[0], $components, $items, $references, $ordinal);
+            return $this->valueForSchema($name, ($schema['oneOf'] ?? $schema['anyOf'])[0], $components, $items, $references, $ordinal, $path);
         }
 
         $type = $schema['type'] ?? 'string';
         if ($type === 'object') {
             $value = [];
             foreach ($schema['properties'] ?? [] as $field => $property) {
-                $value[$field] = $this->valueForSchema($field, $property, $components, $items, $references, $ordinal);
+                $value[$field] = $this->valueForSchema($field, $property, $components, $items, $references, $ordinal, $path === '' ? (string) $field : "{$path}.{$field}");
             }
 
             return (object) $value;
@@ -87,18 +90,19 @@ class ExampleGenerator
             $count = min($schema['maxItems'] ?? PHP_INT_MAX, max($items, $schema['minItems'] ?? 0));
             $value = [];
             for ($index = 0; $index < $count; $index++) {
-                $value[] = $this->valueForSchema($name, (array) ($schema['items'] ?? []), $components, $items, $references, $index + 1);
+                $value[] = $this->valueForSchema($name, (array) ($schema['items'] ?? []), $components, $items, $references, $index + 1, "{$path}[{$index}]");
             }
 
             return $value;
         }
 
+        $this->seedValue($path);
         $value = match ($schema['format'] ?? null) {
             'email' => $this->faker->safeEmail(),
             'uuid' => $this->faker->uuid(),
             'uri' => $this->faker->url(),
-            'date' => $this->faker->date('Y-m-d', '2020-01-01'),
-            'date-time' => $this->faker->date(DATE_ATOM, '2020-01-01'),
+            'date' => $this->generateDate('Y-m-d'),
+            'date-time' => $this->generateDate(DATE_ATOM),
             'binary' => 'file',
             default => $name === 'id' && in_array($type, ['string', 'integer'], true)
                 ? ($type === 'string' ? (string) $ordinal : $ordinal)
@@ -122,6 +126,21 @@ class ExampleGenerator
         }
 
         return $value;
+    }
+
+    protected function seedValue(string $path): void
+    {
+        if ($this->seed !== null) {
+            $this->faker->seed(crc32("{$this->seed}|{$path}"));
+        }
+    }
+
+    /**
+     * Dates are formatted in UTC so the output does not depend on the application timezone.
+     */
+    protected function generateDate(string $format): string
+    {
+        return gmdate($format, $this->faker->numberBetween(0, 1577836800));
     }
 
     protected function generateValue(string $field, string $type): mixed
@@ -159,8 +178,8 @@ class ExampleGenerator
             str_contains($field, 'uuid') => $this->faker->uuid(),
             str_contains($field, 'email') => $this->faker->safeEmail(),
             str_contains($field, 'url'), str_contains($field, 'link'), str_contains($field, 'website') => $this->faker->url(),
-            str_ends_with($field, '_at') => $this->faker->date(DATE_ATOM, '2020-01-01'),
-            str_contains($field, 'date') => $this->faker->date('Y-m-d', '2020-01-01'),
+            str_ends_with($field, '_at') => $this->generateDate(DATE_ATOM),
+            str_contains($field, 'date') => $this->generateDate('Y-m-d'),
             str_contains($field, 'name') => $this->faker->words(2, true),
             str_contains($field, 'description'), str_contains($field, 'summary') => $this->faker->sentence(),
             default => $this->faker->word(),

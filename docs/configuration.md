@@ -77,6 +77,8 @@ Automatic examples use a fixed seed for repeatable output:
 
 Set `enabled` to `false` to omit automatic examples. Explicit PHPDoc examples are preserved. Set `seed` to another integer for different values, or `null` for random values.
 
+With an integer seed, each value depends only on the seed, its schema and its position in the example (for example `data[1].name`). Adding, removing or reordering routes and fields leaves the examples of unchanged operations untouched, and dates are generated in UTC, so regenerating the specification produces no spurious diffs.
+
 ## Tags
 
 Use [`@group`](phpdoc-annotations.md#grouping-endpoints) to group endpoints. Add descriptions for these groups using the `tags.definitions` option:

@@ -47,6 +47,35 @@ it('generates the exact same document on repeated builds with a seed', function 
     expect(hash('sha256', $second))->toBe(hash('sha256', $first));
 })->with(['simple', 'json-api']);
 
+it('keeps automatic examples stable when unrelated routes are added', function () {
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    $before = app(Documentator::class)->generate();
+
+    app('router')->setRoutes(new RouteCollection);
+    Route::get('api/casted-widgets', [WidgetsController::class, 'nested']);
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    $after = app(Documentator::class)->generate();
+
+    expect(json_encode($after['paths']['/api/widgets']))->toBe(json_encode($before['paths']['/api/widgets']));
+});
+
+it('generates the same date examples in every application timezone', function () {
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    Route::get('api/casted-widgets', [WidgetsController::class, 'nested']);
+    $timezone = date_default_timezone_get();
+
+    try {
+        date_default_timezone_set('UTC');
+        $utc = json_encode(app(Documentator::class)->generate());
+        date_default_timezone_set('Asia/Almaty');
+        $local = json_encode(app(Documentator::class)->generate());
+    } finally {
+        date_default_timezone_set($timezone);
+    }
+
+    expect($local)->toBe($utc);
+});
+
 it('changes automatic examples when the configured seed changes', function () {
     Route::get('api/widgets', [WidgetsController::class, 'index']);
     $first = $this->specification(['examples' => ['seed' => 1]]);
