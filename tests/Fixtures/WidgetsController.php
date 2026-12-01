@@ -132,6 +132,16 @@ class WidgetsController
     /** @bodyParam name string optional Manually documented field. */
     public function failing(FailingRequest $request): void {}
 
+    public function failingUndocumented(FailingRequest $request): void {}
+
+    public function routeBound(RouteBoundRequest $request, Widget $widget): void {}
+
+    public function constructed(ConstructedRequest $request): void {}
+
+    public function ruleless(RulelessRequest $request): void {}
+
+    public function castedBound(CastedBoundRequest $request, CastedWidget $widget): void {}
+
     /**
      * @preset pagination
      *

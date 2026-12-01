@@ -46,7 +46,7 @@ class RouteParser
         $information->data = $this->resources->parse($information->resourceClass, $information->model);
 
         if ($withValidation) {
-            $information->doc['validation'] = $this->validation->parse($method, $route);
+            $information->doc['validation'] = $this->validation->parse($method, $route, ! empty($information->doc['bodyParams']));
         }
 
         return $information;
@@ -85,7 +85,10 @@ class RouteParser
         }
 
         try {
-            return new ReflectionMethod($class, $route->getActionMethod());
+            // Route::get($uri, Controller::class) keeps the action name without "@__invoke".
+            $name = str_contains($route->getActionName(), '@') ? $route->getActionMethod() : '__invoke';
+
+            return new ReflectionMethod($class, $name);
         } catch (Throwable $exception) {
             $this->source->report($route->getActionName(), $exception->getMessage());
 

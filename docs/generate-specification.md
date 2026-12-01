@@ -20,11 +20,15 @@ php artisan documentator:generate --output=public/openapi.json
 php artisan documentator:generate --format=json-api
 ```
 
-Use verbose output to inspect processed routes and fields that could not be documented:
+The command prints a summary: API title and version, response format, route, operation, schema and tag counts, and the output file with its size. When some sources could not be read, it reports how many warnings occurred.
+
+Use verbose output to list processed routes with their controller actions and to see each warning:
 
 ```shell
 php artisan documentator:generate -v
 ```
+
+Form request rules are read the way Laravel prepares a request: constructor dependencies are resolved, `prepareForValidation()` runs first, route parameters receive empty instances of their bound models, and `$this->user()` returns an empty instance of the default guard's user model. Rules that still fail, for example because they query an unavailable database, are reported as warnings; document those fields with `@bodyParam`.
 
 If a route is missing, check `php artisan route:list` and your [route configuration](configuration.md#routes). Controller methods provide PHPDoc, validation rules, and resource information; closure routes receive basic generated operations.
 

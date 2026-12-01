@@ -12,6 +12,8 @@ use Jurager\Documentator\OpenApi\TypeResolver;
 use Jurager\Documentator\Parsers\RouteParser;
 use Jurager\Documentator\Parsers\ValidationParser;
 use Jurager\Documentator\Tests\Fixtures\DependencyFormat;
+use Jurager\Documentator\Tests\Fixtures\InvokableController;
+use Jurager\Documentator\Tests\Fixtures\Widget;
 use Jurager\Documentator\Tests\Fixtures\WidgetsController;
 
 it('resolves the configured generation entry point through Laravel', function () {
@@ -162,13 +164,84 @@ it('keeps explicit normalized parameters ahead of presets and inferred values', 
 });
 
 it('exposes extraction failures and resets warnings between builds', function () {
-    Route::post('api/failure', [WidgetsController::class, 'failing']);
+    Route::post('api/failure', [WidgetsController::class, 'failingUndocumented']);
     $documentator = app(Documentator::class);
     $documentator->generate();
     expect(implode("\n", $documentator->warnings()))->toContain('FailingRequest', 'unavailable request data');
     Route::setRoutes(new RouteCollection);
     $documentator->generate();
     expect($documentator->warnings())->toBe([]);
+});
+
+it('extracts rules from form requests that read route models during preparation', function () {
+    Route::post('api/widgets/{widget}/rename', [WidgetsController::class, 'routeBound']);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    $reference = $specification['paths']['/api/widgets/{widget}/rename']['post']['requestBody']['content']['application/json']['schema']['$ref'];
+    $schema = $specification['components']['schemas'][str_replace('#/components/schemas/', '', $reference)];
+
+    expect($documentator->warnings())->toBe([])
+        ->and(array_keys($schema['properties']))->toBe(['name', 'owner_id'])
+        ->and($schema['required'])->toBe(['name']);
+});
+
+it('extracts rules from form requests with constructor dependencies', function () {
+    Route::post('api/constructed', [WidgetsController::class, 'constructed']);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    $reference = $specification['paths']['/api/constructed']['post']['requestBody']['content']['application/json']['schema']['$ref'];
+
+    expect($documentator->warnings())->toBe([])
+        ->and($specification['components']['schemas'][str_replace('#/components/schemas/', '', $reference)]['properties']['count']['type'])->toBe('integer');
+});
+
+it('documents invokable controllers whose rules read the authenticated user', function () {
+    config(['auth.providers.users.model' => Widget::class]);
+    Route::match(['get', 'post'], 'api/callback', InvokableController::class);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    $operation = $specification['paths']['/api/callback']['post'];
+    $reference = $operation['requestBody']['content']['application/json']['schema']['$ref'];
+
+    expect($documentator->warnings())->toBe([])
+        ->and($operation['summary'])->toBe('Handle a widget callback.')
+        ->and($specification['components']['schemas'][str_replace('#/components/schemas/', '', $reference)]['required'])->toBe(['email']);
+});
+
+it('gives route models neutral values for cast attributes', function () {
+    Route::post('api/widgets/{widget}/label', [WidgetsController::class, 'castedBound']);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    $reference = $specification['paths']['/api/widgets/{widget}/label']['post']['requestBody']['content']['application/json']['schema']['$ref'];
+    $schema = $specification['components']['schemas'][str_replace('#/components/schemas/', '', $reference)];
+
+    expect($documentator->warnings())->toBe([])
+        ->and($schema['properties']['label']['nullable'])->toBeTrue()
+        ->and($schema['properties']['score']['maximum'])->toEqual(100);
+});
+
+it('does not warn about failing rules when the body is documented with annotations', function () {
+    Route::post('api/failure', [WidgetsController::class, 'failing']);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    $reference = $specification['paths']['/api/failure']['post']['requestBody']['content']['application/json']['schema']['$ref'];
+
+    expect($documentator->warnings())->toBe([])
+        ->and($specification['components']['schemas'][str_replace('#/components/schemas/', '', $reference)]['properties'])->toHaveKey('name');
+});
+
+it('accepts form requests without a rules method', function () {
+    Route::get('api/ruleless', [WidgetsController::class, 'ruleless']);
+    $documentator = app(Documentator::class);
+    $specification = $documentator->generate();
+
+    expect($documentator->warnings())->toBe([])
+        ->and($specification['paths']['/api/ruleless']['get'])->not->toHaveKey('requestBody');
 });
 
 it('detects differences in array item types while linting', function () {
@@ -252,7 +325,7 @@ it('rejects routes that would overwrite the same OpenAPI operation', function ()
 })->throws(InvalidArgumentException::class, 'Multiple routes describe post /api/widgets');
 
 it('clears generation state before rejecting invalid configuration', function () {
-    Route::post('api/failure', [WidgetsController::class, 'failing']);
+    Route::post('api/failure', [WidgetsController::class, 'failingUndocumented']);
     $documentator = app(Documentator::class);
     $documentator->generate();
     expect($documentator->getProcessedCount())->toBe(1)->and($documentator->warnings())->not->toBeEmpty();

@@ -75,8 +75,32 @@ it('reports parameter signature drift and returns failure', function () {
         ->expectsOutputToContain('X-Tenant')->assertFailed();
 });
 
+it('summarises the generated specification', function () {
+    Route::apiResource('api/widgets', WidgetsController::class);
+    $this->artisan('documentator:generate', ['--output' => $this->outputDirectory.'/openapi.json', '--format' => 'json-api'])
+        ->expectsOutputToContain('json-api')
+        ->expectsOutputToContain('Operations')
+        ->doesntExpectOutputToContain('GET')
+        ->assertSuccessful();
+});
+
+it('lists routes in verbose mode', function () {
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    $this->artisan('documentator:generate', ['--output' => $this->outputDirectory.'/openapi.json', '--verbose' => true])
+        ->expectsOutputToContain('WidgetsController@index')
+        ->assertSuccessful();
+});
+
+it('counts extraction warnings without verbose mode', function () {
+    Route::post('api/failure', [WidgetsController::class, 'failingUndocumented']);
+    $this->artisan('documentator:generate', ['--output' => $this->outputDirectory.'/openapi.json'])
+        ->expectsOutputToContain('1 warning')
+        ->doesntExpectOutputToContain('FailingRequest')
+        ->assertSuccessful();
+});
+
 it('shows extraction diagnostics in verbose mode', function () {
-    Route::post('api/failure', [WidgetsController::class, 'failing']);
+    Route::post('api/failure', [WidgetsController::class, 'failingUndocumented']);
     $this->artisan('documentator:generate', ['--output' => $this->outputDirectory.'/openapi.json', '--verbose' => true])
         ->expectsOutputToContain('FailingRequest')->assertSuccessful();
 });

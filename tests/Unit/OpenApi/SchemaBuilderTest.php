@@ -93,3 +93,13 @@ it('normalizes rule strings and arrays without executing opaque callbacks', func
         ->and($schema['properties']['name']['type'])->toBe('string')
         ->and($schema['properties']['opaque']['type'])->toBe('string');
 });
+
+it('omits enums built from empty in rules', function () {
+    $schema = app(SchemaBuilder::class)->build([
+        'payment_id' => ['integer', Rule::in([null])],
+        'status' => ['string', Rule::in(['draft', 'sent'])],
+    ]);
+
+    expect($schema['properties']['payment_id'])->not->toHaveKey('enum')
+        ->and($schema['properties']['status']['enum'])->toBe(['draft', 'sent']);
+});

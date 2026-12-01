@@ -116,8 +116,9 @@ class SchemaBuilder
                 continue;
             }
 
-            if ($name === 'in' && $value !== null) {
-                $values = str_getcsv($value, ',', '"', '');
+            // Rule::in([null]) yields "in:"; an empty list carries no allowed values to document.
+            $values = $name === 'in' && $value !== null ? array_values(array_filter(str_getcsv($value, ',', '"', ''), fn ($item) => $item !== '')) : [];
+            if ($values !== []) {
                 $schema['enum'] = array_map(fn ($item) => match ($type) {
                     'integer' => (int) $item,
                     'number' => (float) $item,
