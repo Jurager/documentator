@@ -69,6 +69,8 @@ Use `@bodyParam` to add descriptions and examples to request fields:
 
 Nested fields accept both `items.*.id` and `items[].id` notation.
 
+Fields a form request fills from the route in `prepareForValidation()`, such as `$this->merge(['post_id' => $this->route('post')->id])`, are not part of the request body. A field named like a path parameter is left out too, unless it is documented with `@bodyParam`.
+
 ## Responses
 
 Use `@response` to provide response examples and status codes:

@@ -83,6 +83,13 @@ class WidgetsController
     }
 
     /**
+     * @bodyParam widget string required New widget label.
+     */
+    public function relabel(WidgetRequest $request, Widget $widget): void {}
+
+    public function archive(RouteMergedRequest $request, Widget $widget): void {}
+
+    /**
      * @unauthenticated
      *
      * @deprecated

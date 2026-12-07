@@ -56,6 +56,24 @@ it('removes path fields from request properties required fields and examples', f
         ->and($request['example'])->not->toHaveKey('widget');
 });
 
+it('keeps a documented body field named like a path parameter', function () {
+    Route::put('api/widgets/{widget}/relabel', [WidgetsController::class, 'relabel']);
+    $spec = $this->specification();
+    $request = collect($spec['components']['schemas'])->first(fn ($schema) => isset($schema['properties']['name']));
+    expect($request['properties']['widget']['description'])->toBe('New widget label.')
+        ->and($request['required'])->toContain('widget');
+    assertValidOpenApi($spec);
+});
+
+it('does not describe fields a request fills from the route as body fields', function () {
+    Route::post('api/widgets/{widget}/archive', [WidgetsController::class, 'archive']);
+    $spec = $this->specification();
+    $request = collect($spec['components']['schemas'])->first(fn ($schema) => isset($schema['properties']['name']));
+    expect(array_keys($request['properties']))->toBe(['name'])
+        ->and($request['required'])->toBe(['name']);
+    assertValidOpenApi($spec);
+});
+
 it('does not retain components and tags from a previous build', function () {
     Route::post('api/widgets', [WidgetsController::class, 'store']);
     $documentator = app(Documentator::class);

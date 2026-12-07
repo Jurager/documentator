@@ -57,7 +57,9 @@ class OperationBuilder
         }
 
         $schema = $this->schemas->build($information->doc['validation'] ?? [], $information->doc['bodyParams'] ?? []);
-        foreach ($information->route->parameterNames() as $parameter) {
+        // A path parameter merged into the input is not a body field, unless the body field is documented.
+        $documented = array_column($information->doc['bodyParams'] ?? [], 'name');
+        foreach (array_diff($information->route->parameterNames(), $documented) as $parameter) {
             unset($schema['properties'][$parameter]);
             if (isset($schema['required'])) {
                 $schema['required'] = array_values(array_diff($schema['required'], [$parameter]));

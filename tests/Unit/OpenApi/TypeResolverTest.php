@@ -5,7 +5,7 @@ use Jurager\Documentator\OpenApi\TypeResolver;
 it('infers types from field names', function (string $field, string $type) {
     expect(app(TypeResolver::class)->fromFieldName($field))->toBe($type);
 })->with([
-    ['id', 'integer'], ['owner_id', 'integer'], ['created_at', 'string'], ['items_count', 'integer'],
+    ['id', 'integer'], ['owner_id', 'integer'], ['category_ids', 'integer[]'], ['created_at', 'string'], ['items_count', 'integer'],
     ['price', 'number'], ['balance', 'number'], ['latitude', 'number'], ['is_active', 'boolean'],
     ['has_owner', 'boolean'], ['can_edit', 'boolean'], ['page', 'integer'], ['visible', 'boolean'], ['name', 'string'],
 ]);

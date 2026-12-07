@@ -57,7 +57,7 @@ class ValidationParser
 
                     $rules = $this->container->call([$request, 'rules']);
                     if (is_array($rules)) {
-                        return $rules;
+                        return array_diff_key($rules, $this->routeInput($request, $requestRoute));
                     }
 
                     if (! $documented) {
@@ -83,7 +83,19 @@ class ValidationParser
     }
 
     /**
+     * Input the request fills from its route while preparing, such as $this->merge(['post_id' => $this->route('post')->id]).
+     * The client does not send it.
+     */
+    protected function routeInput(FormRequest $request, Route $route): array
+    {
+        $values = array_map(fn ($value) => $value instanceof Model ? $value->getKey() : $value, $route->parameters());
+
+        return array_filter($request->all(), fn ($value) => $value !== null && in_array($value, $values, true));
+    }
+
+    /**
      * Bind empty model instances to route parameters, so rules may read $this->route('model')->field.
+     * Each gets a key, so input copied from it can be told apart from client input.
      */
     protected function placeholderModels(ReflectionMethod $method, Route $route): array
     {
@@ -100,6 +112,7 @@ class ValidationParser
 
                 try {
                     $models[$name] = $this->withCastDefaults($this->container->make($type->getName()));
+                    $models[$name]->setAttribute($models[$name]->getKeyName(), PHP_INT_MAX - count($models));
                 } catch (Throwable) {
                     // Rules that need this model are reported when they fail.
                 }

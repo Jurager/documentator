@@ -2,6 +2,7 @@
 
 use Jurager\Documentator\Parsers\ResourceParser;
 use Jurager\Documentator\Tests\Fixtures\Widget;
+use Jurager\Documentator\Tests\Fixtures\WidgetApiResource;
 use Jurager\Documentator\Tests\Fixtures\WidgetResource;
 use Jurager\Documentator\Tests\Fixtures\WidgetsController;
 use Jurager\Documentator\Tests\Fixtures\WidgetView;
@@ -16,6 +17,12 @@ it('parses resource attributes and relationships without executing them', functi
         'id' => ['type' => 'integer'], 'name' => ['type' => 'string'], 'price' => ['type' => 'number'], 'is_active' => ['type' => 'boolean'],
     ])->and($data['relationships']['children'])->toMatchArray(['collection' => true, 'resource' => WidgetResource::class])
         ->and(app(ResourceParser::class)->parse(WidgetResource::class))->toBe($data);
+});
+
+it('reads the fields of JSON:API resources from toAttributes', function () {
+    expect(app(ResourceParser::class)->parse(WidgetApiResource::class)['attributes'])->toBe([
+        'name' => ['type' => 'string'], 'price' => ['type' => 'number'], 'is_active' => ['type' => 'boolean'],
+    ]);
 });
 
 it('guesses resources and models using configured namespaces', function () {

@@ -60,6 +60,13 @@ it('resolves reusable schemas and stops recursive references', function () {
         ->and($generator->generate(['$ref' => '#/components/schemas/Loop'], ['Loop' => ['$ref' => '#/components/schemas/Loop']]))->toBeNull();
 });
 
+it('generates links as URLs', function () {
+    $links = app(ExampleGenerator::class)->generate(['type' => 'object', 'properties' => [
+        'self' => ['type' => 'string'], 'related' => ['type' => 'string'], 'next' => ['type' => 'string'],
+    ]]);
+    expect(array_filter((array) $links, fn ($url) => filter_var($url, FILTER_VALIDATE_URL) === false))->toBe([]);
+});
+
 it('generates distinct collection identifiers and RFC3339 date-time values', function () {
     $generator = app(ExampleGenerator::class);
     $values = $generator->generate(['type' => 'array', 'items' => [

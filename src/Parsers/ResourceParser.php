@@ -5,6 +5,7 @@ namespace Jurager\Documentator\Parsers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 use Illuminate\Support\Str;
 use Jurager\Documentator\OpenApi\TypeResolver;
 use ReflectionClass;
@@ -68,8 +69,10 @@ class ResourceParser
                 }
             }
 
-            if ($reflection->hasMethod('toArray')) {
-                $attributes = array_replace($attributes, $this->source->properties($reflection->getMethod('toArray'), $model));
+            // JSON:API resources declare their fields in toAttributes().
+            $fields = is_subclass_of($class, JsonApiResource::class) ? 'toAttributes' : 'toArray';
+            if ($reflection->hasMethod($fields)) {
+                $attributes = array_replace($attributes, $this->source->properties($reflection->getMethod($fields), $model));
             }
 
             $relationships = [];

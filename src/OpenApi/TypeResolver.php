@@ -38,6 +38,7 @@ class TypeResolver
             str_starts_with($name, 'is_'), str_starts_with($name, 'has_'), str_starts_with($name, 'can_') => 'boolean',
             // ID fields
             str_ends_with($name, '_id'), $name === 'id' => 'integer',
+            str_ends_with($name, '_ids') => 'integer[]',
 
             // Timestamps
             str_ends_with($name, '_at') => 'string', // ISO 8601 datetime
