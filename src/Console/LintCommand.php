@@ -14,6 +14,8 @@ class LintCommand extends Command
 
     public function handle(ParameterLinter $linter): int
     {
+        $this->laravel->setLocale($this->laravel['config']->get('documentator.locale') ?? $this->laravel->getLocale());
+
         $this->components->info('Checking parameter consistency');
         $this->newLine();
 

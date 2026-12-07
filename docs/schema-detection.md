@@ -83,6 +83,8 @@ public function show(User $user): UserResource
 
 Resource collections created with `UserResource::collection(...)` are also supported. Nested arrays, PHP casts, and Eloquent casts provide field types.
 
+The resource is also found when the controller wraps it in another response, chains methods such as `additional()` on it, or returns it from one of its own methods. It tells whether the response is a list: `UserResource::collection(...)` is a list and `new UserResource(...)` is a single record, whatever the path. When the controller returns no resource the package can read, a `GET` route whose path does not end with a parameter is documented as a list.
+
 Choose the [response format](response-formats.md) used by your API. Use [`@response`](phpdoc-annotations.md#responses) for responses that need an explicit example.
 
 ## Resource Discovery

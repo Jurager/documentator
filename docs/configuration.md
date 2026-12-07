@@ -53,6 +53,20 @@ The default specification uses bearer authentication. Configure the schemes used
 
 Use [`@unauthenticated`](phpdoc-annotations.md#authentication) for public endpoints. To omit default authentication, set `security.default` to `[]`.
 
+To make authentication optional, add an empty requirement as an alternative. Endpoints marked with [`@authenticated`](phpdoc-annotations.md#authentication) then require a token:
+
+```php
+'default' => [[], ['bearerAuth' => []]],
+```
+
+## Locale
+
+Generated descriptions, such as operators of automatic filters, use the application locale. Set `locale` to document the API in another language:
+
+```php
+'locale' => 'ru_RU',
+```
+
 ## Output
 
 The `output` option controls the generated JSON file. Relative paths are resolved from your application root:

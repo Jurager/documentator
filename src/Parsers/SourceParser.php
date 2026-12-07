@@ -13,6 +13,7 @@ use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\Match_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
@@ -194,13 +195,38 @@ class SourceParser
     }
 
     /**
-     * @return array{resource: string, collection: bool}|null
+     * @return array{resource: string, collection: bool, callback?: true}|null
      */
-    protected function resourceCall(Node $value, ReflectionMethod $reflection): ?array
+    protected function resourceCall(Node $value, ReflectionMethod $reflection, array $visited = []): ?array
     {
         if ($value instanceof MethodCall) {
+            // XxxResource::collection(...)->additional([...])
+            if ($call = $this->resourceCall($value->var, $reflection, $visited)) {
+                return $call;
+            }
+
             foreach ($value->getArgs() as $argument) {
-                if ($call = $this->resourceCall($argument->value, $reflection)) {
+                if ($call = $this->resourceCall($argument->value, $reflection, $visited)) {
+                    return $call;
+                }
+            }
+
+            // $this->respond(...), a method of the controller that returns XxxResource::make(...)
+            if ($value->var instanceof Node\Expr\Variable && $value->var->name === 'this' && $value->name instanceof Node\Identifier) {
+                try {
+                    return $this->returnedResource(new ReflectionMethod($reflection->class, $value->name->toString()), $visited);
+                } catch (Throwable) {
+                    return null;
+                }
+            }
+
+            return null;
+        }
+
+        // match (...) { ... => XxxResource::class }
+        if ($value instanceof Match_) {
+            foreach ($value->arms as $arm) {
+                if ($call = $this->resourceCall($arm->body, $reflection, $visited)) {
                     return $call;
                 }
             }
@@ -209,18 +235,30 @@ class SourceParser
         }
 
         if ($value instanceof New_ && $value->class instanceof Node\Name) {
-            return $this->link($this->className($value->class, $reflection), 'make');
+            if ($call = $this->link($this->className($value->class, $reflection), 'make')) {
+                return $call;
+            }
+
+            // new CustomResponse(XxxResource::collection(...))
+            foreach ($value->getArgs() as $argument) {
+                if ($call = $this->resourceCall($argument->value, $reflection, $visited)) {
+                    return $call;
+                }
+            }
+
+            return null;
         }
+
         // fn () => XxxResource::collection(...)
         if ($value instanceof ArrowFunction) {
-            return $this->resourceCall($value->expr, $reflection);
+            return $this->inCallback($this->resourceCall($value->expr, $reflection, $visited));
         }
 
         // function () { return XxxResource::collection(...); }
         if ($value instanceof Closure) {
             foreach ($this->source->nodes($value, Return_::class) as $return) {
-                if ($return->expr && $call = $this->resourceCall($return->expr, $reflection)) {
-                    return $call;
+                if ($return->expr && $call = $this->resourceCall($return->expr, $reflection, $visited)) {
+                    return $this->inCallback($call);
                 }
             }
 
@@ -252,7 +290,16 @@ class SourceParser
         return ['resource' => $class, 'collection' => strtolower($method) === 'collection'];
     }
 
-    public function resourceClass(ReflectionMethod $reflection): ?string
+    /**
+     * @return array{resource: string, collection: bool, callback: true}|null
+     */
+    protected function inCallback(?array $call): ?array
+    {
+        return $call === null ? null : [...$call, 'callback' => true];
+    }
+
+    /** The string literal a method returns, such as 'product' from toType(). */
+    public function returnedString(ReflectionMethod $reflection): ?string
     {
         $method = $this->method($reflection);
         if ($method === null) {
@@ -260,8 +307,39 @@ class SourceParser
         }
 
         foreach ($this->source->nodes($method, Return_::class) as $return) {
-            if ($return->expr !== null && $resource = $this->resourceCall($return->expr, $reflection)) {
-                return $resource['resource'];
+            if ($return->expr instanceof String_) {
+                return $return->expr->value;
+            }
+        }
+
+        return null;
+    }
+
+    public function resourceClass(ReflectionMethod $reflection): ?string
+    {
+        return $this->returnedResource($reflection)['resource'] ?? null;
+    }
+
+    public function returnsCollection(ReflectionMethod $reflection): ?bool
+    {
+        return $this->returnedResource($reflection)['collection'] ?? null;
+    }
+
+    /**
+     * @return array{resource: string, collection: bool|null}|null
+     */
+    protected function returnedResource(ReflectionMethod $reflection, array $visited = []): ?array
+    {
+        $key = $reflection->class.'::'.$reflection->getName();
+        $method = in_array($key, $visited, true) ? null : $this->method($reflection);
+        if ($method === null) {
+            return null;
+        }
+
+        foreach ($this->source->nodes($method, Return_::class) as $return) {
+            if ($return->expr !== null && $resource = $this->resourceCall($return->expr, $reflection, [...$visited, $key])) {
+                // A resource made in a callback, as in $items->map(fn ($item) => new XxxResource($item)), may be one of many.
+                return isset($resource['callback']) && ! $resource['collection'] ? [...$resource, 'collection' => null] : $resource;
             }
         }
 

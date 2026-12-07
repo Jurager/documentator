@@ -45,9 +45,20 @@ class OperationBuilder
 
         if (($doc['authenticated'] ?? null) === false) {
             $operation['security'] = [];
+        } elseif (($doc['authenticated'] ?? null) === true && $required = $this->requiredSecurity()) {
+            $operation['security'] = $required;
         }
 
         return $operation;
+    }
+
+    protected function requiredSecurity(): array
+    {
+        // [[], ['bearerAuth' => []]] makes authentication optional; @authenticated keeps the schemes only.
+        $default = $this->config->get('documentator.security.default') ?? [];
+        $alternatives = array_is_list($default) && is_array($default[0] ?? null) ? $default : [];
+
+        return in_array([], $alternatives, true) ? array_values(array_filter($alternatives)) : [];
     }
 
     protected function requestBody(RouteInformation $information, string $method): array
@@ -134,7 +145,7 @@ class OperationBuilder
                 continue;
             }
 
-            $generated = $format->response($information->resource, $information->data, $information->isCollection($method));
+            $generated = $format->response($information->resource, $information->data, $information->returnsCollection($method));
             if (array_key_exists('content', $response)) {
                 // Documented examples share the media type of the generated responses.
                 $mediaType = array_key_first($generated['content'] ?? []) ?? 'application/json';
@@ -153,7 +164,7 @@ class OperationBuilder
             $responses[$status] = ['description' => $this->description($status)];
             if ($status !== 204) {
                 $responses[$status] = array_replace($responses[$status], $format->response(
-                    $information->resource, $information->data, $information->isCollection($method),
+                    $information->resource, $information->data, $information->returnsCollection($method),
                 ));
             }
         }

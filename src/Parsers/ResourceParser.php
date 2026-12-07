@@ -3,6 +3,14 @@
 namespace Jurager\Documentator\Parsers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
@@ -44,6 +52,16 @@ class ResourceParser
         return $this->guessResourceClass($resource, $namespaces);
     }
 
+    public function returnsCollection(ReflectionMethod $method): ?bool
+    {
+        $returnType = $method->getReturnType();
+        if ($returnType instanceof ReflectionNamedType && is_subclass_of($returnType->getName(), JsonResource::class)) {
+            return is_a($returnType->getName(), ResourceCollection::class, true);
+        }
+
+        return $this->source->returnsCollection($method);
+    }
+
     public function parse(?string $class, ?Model $model = null): array
     {
         if ($class === null || ! class_exists($class)) {
@@ -81,9 +99,9 @@ class ResourceParser
                 $links = $this->source->relationLinks($method);
                 foreach ($links as $name => $link) {
                     $relationships[$name] = [
-                        'type' => Str::snake($name),
+                        'type' => $this->type($link['resource']) ?? Str::snake($name),
                         'resource' => $link['resource'],
-                        'collection' => $link['collection'],
+                        'collection' => $link['collection'] || $this->isToMany($model, $name),
                     ];
                 }
             }
@@ -143,5 +161,32 @@ class ResourceParser
     protected function isResource(string $class): bool
     {
         return is_subclass_of($class, JsonResource::class) && ! is_a($class, ResourceCollection::class, true);
+    }
+
+    /**
+     * The JSON:API type the related resource declares in toType().
+     */
+    protected function type(string $class): ?string
+    {
+        return method_exists($class, 'toType') ? $this->source->returnedString(new ReflectionMethod($class, 'toType')) : null;
+    }
+
+    /**
+     * A relationship given as a resource class is a list when the model relation holds many records.
+     * Without a known relation the name tells: categories is a list, type is not.
+     */
+    protected function isToMany(?Model $model, string $name): bool
+    {
+        try {
+            $relation = $model?->isRelation($name) ? $model->{$name}() : null;
+        } catch (Throwable) {
+            $relation = null;
+        }
+
+        return match (true) {
+            $relation instanceof HasMany, $relation instanceof MorphMany, $relation instanceof BelongsToMany, $relation instanceof HasManyThrough => true,
+            $relation instanceof BelongsTo, $relation instanceof HasOne, $relation instanceof MorphOne, $relation instanceof HasOneThrough => false,
+            default => Str::plural($name) === $name && Str::singular($name) !== $name,
+        };
     }
 }

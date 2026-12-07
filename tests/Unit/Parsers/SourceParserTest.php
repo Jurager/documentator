@@ -88,6 +88,16 @@ class DocumentatorPretendController
     }
 }
 
+it('finds the returned resource behind wrappers, chains, callbacks and controller helpers', function (string $method, ?bool $collection) {
+    $reflection = new ReflectionMethod(WidgetsController::class, $method);
+    expect(app(SourceParser::class)->resourceClass($reflection))->toBe(WidgetResource::class)
+        ->and(app(SourceParser::class)->returnsCollection($reflection))->toBe($collection);
+})->with([
+    'wrapper' => ['profile', false],
+    'helper and chain' => ['history', true],
+    'callback' => ['mapped', null],
+]);
+
 it('does not infer resources from a class name suffix', function () {
     expect(app(SourceParser::class)->resourceClass(new ReflectionMethod(DocumentatorPretendController::class, 'index')))->toBeNull();
 });

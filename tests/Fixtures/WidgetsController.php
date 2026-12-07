@@ -89,6 +89,30 @@ class WidgetsController
 
     public function archive(RouteMergedRequest $request, Widget $widget): void {}
 
+    /** @resource widgets */
+    public function profile()
+    {
+        return new WidgetResponse(AliasedResource::make(null));
+    }
+
+    public function history()
+    {
+        return $this->listed();
+    }
+
+    public function mapped()
+    {
+        return collect([])->map(fn ($widget) => new AliasedResource($widget));
+    }
+
+    protected function listed(): WidgetResponse
+    {
+        return new WidgetResponse(AliasedResource::collection([])->additional(['meta' => []]));
+    }
+
+    /** @authenticated */
+    public function secure(): void {}
+
     /**
      * @unauthenticated
      *

@@ -15,6 +15,17 @@ return [
 
     'openapi_version' => '3.0.3',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Locale
+    |--------------------------------------------------------------------------
+    |
+    | Language of generated descriptions. Null keeps the application locale.
+    |
+    */
+
+    'locale' => env('OPENAPI_LOCALE'),
+
     'info' => [
         'title' => env('OPENAPI_TITLE', env('APP_NAME', 'Laravel').' API'),
         'version' => env('OPENAPI_VERSION', '1.0.0'),

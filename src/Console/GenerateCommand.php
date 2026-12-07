@@ -28,6 +28,8 @@ class GenerateCommand extends Command implements Isolatable
 
     public function handle(Filesystem $files): int
     {
+        $this->laravel->setLocale($this->laravel['config']->get('documentator.locale') ?? $this->laravel->getLocale());
+
         try {
             $format = $this->laravel->make(ResponseFormat::class, ['format' => $this->option('format')]);
             $documentator = $this->laravel->make(Documentator::class, ['format' => $format]);

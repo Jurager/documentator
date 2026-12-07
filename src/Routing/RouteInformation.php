@@ -18,6 +18,8 @@ class RouteInformation
 
     public array $bindings = [];
 
+    public ?bool $collection = null;
+
     public string $resource;
 
     public function __construct(public Route $route)
@@ -38,7 +40,12 @@ class RouteInformation
     {
         $segments = explode('/', trim($this->route->uri(), '/'));
 
-        return $method === 'get' && ! str_starts_with(end($segments), '{');
+        return $method === 'get' && ($this->collection ?? ! str_starts_with(end($segments), '{'));
+    }
+
+    public function returnsCollection(string $method): bool
+    {
+        return $this->collection ?? $this->isCollection($method);
     }
 
     public function tags(): array

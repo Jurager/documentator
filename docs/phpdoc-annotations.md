@@ -114,7 +114,7 @@ Use `@resource user` to set the name used for resource discovery and JSON:API re
 
 ## Authentication
 
-Endpoints inherit authentication from your [configuration](configuration.md#authentication). Add `@unauthenticated` to document a public endpoint.
+Endpoints inherit authentication from your [configuration](configuration.md#authentication). Add `@unauthenticated` to document a public endpoint. When the configured authentication is optional, add `@authenticated` to an endpoint that requires it.
 
 ## Presets
 

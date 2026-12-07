@@ -32,6 +32,14 @@ it('writes compact output to the configured file and handles empty routes', func
     assertValidOpenApi(json_decode(file_get_contents($output)));
 });
 
+it('generates descriptions in the configured locale', function () {
+    $output = $this->outputDirectory.'/openapi.json';
+    config(['documentator.locale' => 'ru']);
+    $this->artisan('documentator:generate', ['--output' => $output])->assertSuccessful();
+    $spec = json_decode(file_get_contents($output), true, flags: JSON_THROW_ON_ERROR);
+    expect($spec['components']['responses']['Unauthorized']['description'])->toBe('Требуется авторизация');
+});
+
 it('rejects a non-array output configuration', function () {
     $output = $this->outputDirectory.'/openapi.json';
     config(['documentator.output' => $output]);

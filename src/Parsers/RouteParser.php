@@ -43,6 +43,7 @@ class RouteParser
         $this->resolveBindings($information, $method);
         $information->model ??= $this->resources->model($this->resources->guessModelClass($information->resource, $namespaces));
         $information->resourceClass = $this->resources->find($method, $information->resource, $namespaces);
+        $information->collection = $method ? $this->resources->returnsCollection($method) : null;
         $information->data = $this->resources->parse($information->resourceClass, $information->model);
 
         if ($withValidation) {

@@ -25,6 +25,14 @@ it('reads the fields of JSON:API resources from toAttributes', function () {
     ]);
 });
 
+it('types relationships by the related resource and lists relations holding many records', function () {
+    $relationships = app(ResourceParser::class)->parse(WidgetApiResource::class, new Widget)['relationships'];
+    expect($relationships['children'])->toMatchArray(['type' => 'widget', 'collection' => true])
+        ->and($relationships['parent'])->toMatchArray(['type' => 'widget', 'collection' => false])
+        ->and($relationships['tags'])->toMatchArray(['type' => 'widget', 'collection' => true])
+        ->and($relationships['siblings'])->toMatchArray(['type' => 'widget', 'collection' => true]);
+});
+
 it('guesses resources and models using configured namespaces', function () {
     $namespaces = ['Jurager\\Documentator\\Tests\\Fixtures'];
     expect(app(ResourceParser::class)->guessResourceClass('widgets', $namespaces))->toBe(WidgetResource::class)

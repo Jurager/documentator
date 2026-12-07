@@ -131,7 +131,7 @@ it('inspects a multi-method route once per build', function () {
 it('preserves nested resource arrays and honors model casts and explicit PHP casts', function () {
     Route::get('api/casted-widgets', [WidgetsController::class, 'nested']);
     $specification = $this->specification();
-    $properties = $specification['paths']['/api/casted-widgets']['get']['responses'][200]['content']['application/json']['schema']['properties']['data']['items']['properties'];
+    $properties = $specification['paths']['/api/casted-widgets']['get']['responses'][200]['content']['application/json']['schema']['properties']['data']['properties'];
     expect($properties)->not->toHaveKey('ignored')->not->toHaveKey('value')
         ->and($properties['id']['type'])->toBe('string')
         ->and($properties['rating']['type'])->toBe('number')

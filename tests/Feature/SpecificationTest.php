@@ -101,6 +101,32 @@ it('supports associative and alternative security requirements', function (array
     'OR list' => [[['bearerAuth' => []], []], [['bearerAuth' => []], (object) []]],
 ]);
 
+it('requires authentication on endpoints marked authenticated when the default makes it optional', function () {
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    Route::post('api/queue', [WidgetsController::class, 'queue']);
+    Route::post('api/secure', [WidgetsController::class, 'secure']);
+    $spec = $this->specification(['security' => ['default' => [[], ['bearerAuth' => []]]]]);
+    expect(json_encode($spec['security']))->toBe('[{},{"bearerAuth":[]}]')
+        ->and($spec['paths']['/api/secure']['post']['security'])->toBe([['bearerAuth' => []]])
+        ->and($spec['paths']['/api/widgets']['get'])->not->toHaveKey('security')
+        ->and($spec['paths']['/api/queue']['post']['security'])->toBe([])
+        ->and($this->specification()['paths']['/api/secure']['post'])->not->toHaveKey('security');
+    assertValidOpenApi($spec);
+});
+
+it('documents a list or a single record by the resource the controller returns', function () {
+    Route::get('api/widgets/profile', [WidgetsController::class, 'profile']);
+    Route::post('api/widgets/history', [WidgetsController::class, 'history']);
+    Route::get('api/widgets/mapped', [WidgetsController::class, 'mapped']);
+    $spec = $this->specification();
+    $data = fn (string $path, string $method, int $status) => $spec['paths'][$path][$method]['responses'][$status]['content']['application/json']['schema']['properties']['data'];
+    expect($data('/api/widgets/profile', 'get', 200))->not->toHaveKey('items')
+        ->and(array_column($spec['paths']['/api/widgets/profile']['get']['parameters'] ?? [], 'name'))->not->toContain('sort')
+        ->and($data('/api/widgets/history', 'post', 201)['type'])->toBe('array')
+        ->and($data('/api/widgets/mapped', 'get', 200)['type'])->toBe('array');
+    assertValidOpenApi($spec);
+});
+
 it('rejects unsupported OpenAPI versions', function (string $version) {
     $this->specification(['openapi_version' => $version]);
 })->with(['2.0', '3.1.0', '3.2.0'])->throws(InvalidArgumentException::class, 'OpenAPI 3.0.x');
