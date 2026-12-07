@@ -77,6 +77,11 @@ class WidgetsController
      */
     public function detach(Widget $widget): void {}
 
+    public function children(Widget $widget)
+    {
+        return AliasedResource::collection([]);
+    }
+
     /**
      * @unauthenticated
      *

@@ -45,6 +45,12 @@ it('omits automatic parameters of endpoints that document their own', function (
         ->and(array_column($spec['paths']['/api/widgets']['get']['parameters'], 'name'))->toContain('sort', 'include');
 });
 
+it('does not describe a nested list with the parameters of its parent', function () {
+    Route::get('api/widgets/{widget}/children', [WidgetsController::class, 'children']);
+    $parameters = $this->specification()['paths']['/api/widgets/{widget}/children']['get']['parameters'];
+    expect(array_column($parameters, 'name'))->toBe(['widget']);
+});
+
 it('preserves array query schemas and scalar header examples', function () {
     Route::get('api/parameters', [WidgetsController::class, 'parameters']);
     $spec = $this->specification();

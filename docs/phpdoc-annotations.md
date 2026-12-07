@@ -53,7 +53,7 @@ Each definition contains a name, type, `required` or `optional`, and a descripti
 
 URL parameter names must match the route placeholders. Path parameters are always required.
 
-For a collection resolved to a model, the package adds `filter`, `sort` and `include` parameters from the model and its resource. Add `@noAutoParams` when the endpoint does not support them, for example a full-text search with its own filters.
+For a collection resolved to a model, the package adds `filter`, `sort` and `include` parameters from the model and its resource. A nested list such as `/posts/{post}/comments` takes the model from its resource, not from the parent in the path. Add `@noAutoParams` when the endpoint does not support these parameters, for example a full-text search with its own filters.
 
 ## Request Fields
 

@@ -72,7 +72,11 @@ class RouteParser
 
                 $field = $information->route->bindingFieldFor($name) ?? $model->getRouteKeyName();
                 $information->bindings[$name] = $field === $model->getKeyName() && $model->getKeyType() === 'int' ? 'integer' : 'string';
-                $information->model = $model;
+
+                // The parent of a nested list, such as {post} in GET /posts/{post}/comments, does not describe the listed records.
+                if (! in_array('GET', $information->route->methods(), true) || ! $information->isCollection('get')) {
+                    $information->model = $model;
+                }
             }
         }
     }
