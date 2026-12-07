@@ -37,6 +37,14 @@ it('derives include parameters for a single resource and sort parameters for a c
         ->and($show)->toContain('include')->not->toContain('sort', 'filter[parent_id]');
 });
 
+it('omits automatic parameters of endpoints that document their own', function () {
+    Route::get('api/widgets/search', [WidgetsController::class, 'search']);
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    $spec = $this->specification();
+    expect(array_column($spec['paths']['/api/widgets/search']['get']['parameters'], 'name'))->toBe(['q'])
+        ->and(array_column($spec['paths']['/api/widgets']['get']['parameters'], 'name'))->toContain('sort', 'include');
+});
+
 it('preserves array query schemas and scalar header examples', function () {
     Route::get('api/parameters', [WidgetsController::class, 'parameters']);
     $spec = $this->specification();

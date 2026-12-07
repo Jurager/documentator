@@ -93,7 +93,7 @@ it('disables automatic examples and preserves explicit annotations', function (s
     expect($request)->not->toHaveKey('example');
     $response = array_values($specification['paths']['/api/widgets']['get']['responses'][200]['content'])[0];
     expect($response)->not->toHaveKey('example')
-        ->and(json_encode($specification['paths']['/api/examples']['post']['responses'][200]['content']['application/json']['example']))->toBe('{}');
+        ->and(json_encode(array_values($specification['paths']['/api/examples']['post']['responses'][200]['content'])[0]['example']))->toBe('{}');
     assertValidOpenApi($specification);
 })->with(['simple', 'json-api']);
 

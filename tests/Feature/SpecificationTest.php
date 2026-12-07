@@ -4,6 +4,7 @@ use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use Jurager\Documentator\Documentator;
 use Jurager\Documentator\Formats\SimpleFormat;
+use Jurager\Documentator\Tests\Fixtures\GroupedController;
 use Jurager\Documentator\Tests\Fixtures\WidgetsController;
 
 it('generates a valid complete CRUD document for each response format', function (string $format) {
@@ -13,11 +14,12 @@ it('generates a valid complete CRUD document for each response format', function
     Route::post('api/inline', [WidgetsController::class, 'inline']);
 
     $spec = $this->specification(['format' => $format]);
+    $mediaType = $format === 'json-api' ? 'application/vnd.api+json' : 'application/json';
     assertValidOpenApi($spec);
     expect($spec['security'])->toBe([['bearerAuth' => []]])
         ->and($spec['paths']['/api/queue']['post']['security'])->toBe([])
         ->and($spec['paths']['/api/queue']['post']['deprecated'])->toBeTrue()
-        ->and((array) $spec['paths']['/api/queue']['post']['responses'][202]['content']['application/json']['example'])->toBe(['queued' => true])
+        ->and((array) $spec['paths']['/api/queue']['post']['responses'][202]['content'][$mediaType]['example'])->toBe(['queued' => true])
         ->and($spec['paths']['/api/widgets/{widget}']['delete']['responses'][204])->toBe(['description' => 'No Content'])
         ->and($spec['paths']['/api/upload']['post']['requestBody']['content'])->toHaveKey('multipart/form-data');
 })->with(['simple', 'json-api']);
@@ -93,6 +95,29 @@ it('accepts built-in aliases and custom format classes', function (string $forma
 it('rejects custom formats that do not implement the format contract', function () {
     $this->specification(['format' => stdClass::class]);
 })->throws(InvalidArgumentException::class, 'must implement');
+
+it('keeps the generated body of documented success statuses without an example', function () {
+    Route::post('api/widgets/{widget}/update', [WidgetsController::class, 'modify']);
+    Route::post('api/widgets/{widget}/detach', [WidgetsController::class, 'detach']);
+    $spec = $this->specification(['format' => 'json-api']);
+    $update = $spec['paths']['/api/widgets/{widget}/update']['post']['responses'];
+    expect(array_keys($update))->toBe([200, 404])
+        ->and($update[200]['content']['application/vnd.api+json'])->toHaveKeys(['schema', 'example'])
+        ->and($update[404])->toBe(['description' => 'Not Found'])
+        ->and($spec['paths']['/api/widgets/{widget}/detach']['post']['responses'])->toBe([204 => ['description' => 'No Content']]);
+    assertValidOpenApi($spec);
+});
+
+it('takes the group of a controller unless the method declares its own', function () {
+    Route::get('api/gadgets', [GroupedController::class, 'index']);
+    Route::get('api/gadgets/archive', [GroupedController::class, 'archive']);
+    Route::get('api/widgets', [WidgetsController::class, 'index']);
+    $spec = $this->specification();
+    expect($spec['paths']['/api/gadgets']['get']['tags'])->toBe(['Gadgets'])
+        ->and($spec['paths']['/api/gadgets']['get'])->not->toHaveKey('description')
+        ->and($spec['paths']['/api/gadgets/archive']['get']['tags'])->toBe(['Archive'])
+        ->and($spec['paths']['/api/widgets']['get']['tags'])->toBe(['Widgets']);
+});
 
 it('honors configured tag definitions and disables auto generation', function () {
     Route::get('api/widgets', [WidgetsController::class, 'index']);

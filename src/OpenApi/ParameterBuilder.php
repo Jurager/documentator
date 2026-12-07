@@ -12,7 +12,7 @@ class ParameterBuilder
     public function build(RouteInformation $information, string $method, bool $examples = true): array
     {
         $parameters = $this->pathParameters($information, $examples);
-        $automatic = $method === 'get'
+        $automatic = $method === 'get' && ($information->doc['autoParams'] ?? true)
             ? $this->automatic->build($information->resourceClass, $information->model, $information->isCollection($method))
             : [];
 

@@ -4,10 +4,22 @@ namespace Jurager\Documentator\Parsers;
 
 use Illuminate\Contracts\Config\Repository;
 use InvalidArgumentException;
+use ReflectionMethod;
 
 class PhpDocParser
 {
     public function __construct(protected Repository $config) {}
+
+    /**
+     * The group of the controller class applies unless the method declares its own.
+     */
+    public function method(ReflectionMethod $method): array
+    {
+        $info = $this->parse($method->getDocComment() ?: '');
+        $group = $this->parse($method->getDeclaringClass()->getDocComment() ?: '')['group'] ?? null;
+
+        return isset($info['group']) || $group === null ? $info : [...$info, 'group' => $group];
+    }
 
     public function parse(string $comment): array
     {
@@ -19,13 +31,14 @@ class PhpDocParser
         $comment = preg_replace('/^\s*\/\*\*|\*\/\s*$/', '', trim($comment));
 
         foreach (preg_split('/\R/u', $comment) ?: [] as $line) {
-            $line = trim(preg_replace('/^\s*\* ?/', '', $line));
-            if ($line === '') {
-                continue;
-            }
-            if (! str_starts_with($line, '@')) {
+            // Indentation and blank lines stay: they carry Markdown lists and paragraphs.
+            $line = rtrim(preg_replace('/^\s*\* ?/', '', $line));
+            $text = ltrim($line);
+            if (! str_starts_with($text, '@')) {
                 if ($readingText && ! isset($info['summary'])) {
-                    $info['summary'] = $line;
+                    if ($text !== '') {
+                        $info['summary'] = $text;
+                    }
                 } elseif ($readingText || $readingDescription) {
                     $description[] = $line;
                 }
@@ -33,7 +46,7 @@ class PhpDocParser
                 continue;
             }
 
-            [$tag, $value] = array_pad(preg_split('/\s+/u', substr($line, 1), 2), 2, '');
+            [$tag, $value] = array_pad(preg_split('/\s+/u', substr($text, 1), 2), 2, '');
             $tag = strtolower($tag);
             $readingText = false;
             $readingDescription = $tag === 'description';
@@ -58,6 +71,9 @@ class PhpDocParser
                 case 'deprecated':
                     $info['deprecated'] = true;
                     break;
+                case 'noautoparams':
+                    $info['autoParams'] = false;
+                    break;
                 case 'authenticated':
                 case 'unauthenticated':
                     $info['authenticated'] = $tag === 'authenticated';
@@ -66,7 +82,8 @@ class PhpDocParser
                     $presets[] = explode(' ', $value, 2)[0];
                     break;
                 case 'response':
-                    if ($response = $this->response($value)) {
+                case 'responsefile':
+                    if ($response = $this->response($value, $tag === 'responsefile')) {
                         $info['responses'][] = $response;
                     }
                     break;
@@ -97,8 +114,9 @@ class PhpDocParser
             }
         }
 
-        if ($description !== []) {
-            $info['description'] = trim(implode("\n", $description));
+        $description = trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $description)), "\n");
+        if ($description !== '') {
+            $info['description'] = $description;
         }
 
         return $info;
@@ -131,18 +149,32 @@ class PhpDocParser
         return $parameter;
     }
 
-    protected function response(string $text): ?array
+    protected function response(string $text, bool $file = false): ?array
     {
-        if (! preg_match('/^(?:(\d+)\s+)?(.+)$/u', $text, $matches)) {
+        if (! preg_match('/^(?:(\d+)(?:\s+|$))?(.*)$/su', trim($text), $matches) || $matches[0] === '') {
             return null;
         }
         $status = (int) ($matches[1] ?: 200);
         if ($status < 100 || $status > 599) {
             throw new InvalidArgumentException('Response status must be between 100 and 599.');
         }
+        if ($matches[2] === '' && ! $file) {
+            return ['status' => $status];
+        }
 
-        $content = json_decode($matches[2]);
+        $text = $file ? $this->file($matches[2]) : $matches[2];
+        $content = json_decode($text);
 
-        return ['status' => $status, 'content' => json_last_error() === JSON_ERROR_NONE ? $content : $matches[2]];
+        return ['status' => $status, 'content' => json_last_error() === JSON_ERROR_NONE ? $content : $text];
+    }
+
+    protected function file(string $path): string
+    {
+        $path = str_starts_with($path, '/') ? $path : base_path($path);
+        if (! is_file($path)) {
+            throw new InvalidArgumentException("Response file [{$path}] does not exist.");
+        }
+
+        return file_get_contents($path);
     }
 }

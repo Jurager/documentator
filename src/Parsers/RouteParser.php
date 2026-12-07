@@ -36,7 +36,7 @@ class RouteParser
     {
         $information = new RouteInformation($route);
         $method = $this->controllerMethod($route);
-        $information->doc = $this->documentation->parse($method?->getDocComment() ?: '');
+        $information->doc = $method ? $this->documentation->method($method) : [];
         $information->resource = $information->doc['resource'] ?? $information->resource;
         $namespaces = $this->config->get('documentator.resources.namespaces') ?? ['App\Http\Resources', 'App\Models'];
 

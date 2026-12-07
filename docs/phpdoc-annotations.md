@@ -21,6 +21,22 @@ Add a PHPDoc block to your controller method. The first line becomes the summary
 
 Use `@summary` or `@description` to set either value explicitly. Add `@deprecated` to mark an endpoint as deprecated.
 
+Descriptions are Markdown. Blank lines separate paragraphs, and indentation after the leading `* ` is kept, so nested lists, code blocks and callouts render as written:
+
+```php
+/**
+ * Import products.
+ *
+ * The file is processed in the background.
+ *
+ * - `products.csv` — products
+ *   - one row per product
+ *
+ * > [!WARNING]
+ * > Existing values are overwritten.
+ */
+```
+
 ## Parameters
 
 Use `@queryParam`, `@urlParam`, and `@header` to describe parameters:
@@ -36,6 +52,8 @@ Use `@queryParam`, `@urlParam`, and `@header` to describe parameters:
 Each definition contains a name, type, `required` or `optional`, and a description. Add `Example:` to provide a value. Supported types include `string`, `integer`, `number`, `boolean`, `object`, and arrays such as `integer[]`.
 
 URL parameter names must match the route placeholders. Path parameters are always required.
+
+For a collection resolved to a model, the package adds `filter`, `sort` and `include` parameters from the model and its resource. Add `@noAutoParams` when the endpoint does not support them, for example a full-text search with its own filters.
 
 ## Request Fields
 
@@ -64,9 +82,31 @@ Use `@response` to provide response examples and status codes:
 
 These responses replace the generated success response. Write each example on one line. The status defaults to 200 when omitted.
 
+A status without an example keeps the generated body of a successful response. For example, a `POST` route that updates a resource and returns it, or one that returns nothing:
+
+```php
+/**
+ * @response 200
+ */
+
+/**
+ * @response 204
+ */
+```
+
+Use `@responseFile` to keep a longer example in a JSON file. Relative paths are resolved from your application root:
+
+```php
+/**
+ * @responseFile 200 docs/examples/user.json
+ */
+```
+
+Examples use the media type of the configured [response format](response-formats.md).
+
 ## Grouping Endpoints
 
-Use `@group Users` to group related endpoints. Group descriptions may be defined in your [configuration](configuration.md#tags).
+Use `@group Users` to group related endpoints. Add the tag to the controller class to group all its methods; a method may still declare its own group. Group descriptions may be defined in your [configuration](configuration.md#tags).
 
 Use `@resource user` to set the name used for resource discovery and JSON:API resource types.
 

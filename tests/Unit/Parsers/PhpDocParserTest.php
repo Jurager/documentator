@@ -48,6 +48,49 @@ it('parses authenticated endpoints and unknown tags without inventing values', f
         ->and($this->parser->parse("/**\n */"))->toBe([]);
 });
 
+it('keeps Markdown paragraphs lists and callouts in descriptions', function () {
+    $doc = $this->parser->parse(<<<'DOC'
+/**
+ *
+ * Summary.
+ *
+ * First paragraph
+ * continues here.
+ *
+ *
+ * - item
+ *   - nested item
+ *
+ * > [!WARNING]
+ * > Careful.
+ *
+ * @queryParam q string Query.
+ *
+ * Text after tags.
+ */
+DOC);
+    expect($doc['summary'])->toBe('Summary.')
+        ->and($doc['description'])->toBe("First paragraph\ncontinues here.\n\n- item\n  - nested item\n\n> [!WARNING]\n> Careful.");
+});
+
+it('reads response examples from files and flags endpoints without automatic parameters', function () {
+    $path = tempnam(sys_get_temp_dir(), 'response');
+    file_put_contents($path, "{\n    \"data\": {\"id\": \"1\"}\n}\n");
+    $doc = $this->parser->parse("/**\n * @responseFile {$path}\n * @responseFile 201 {$path}\n * @noAutoParams\n */");
+    unlink($path);
+    expect(json_encode($doc['responses']))->toBe('[{"status":200,"content":{"data":{"id":"1"}}},{"status":201,"content":{"data":{"id":"1"}}}]')
+        ->and($doc['autoParams'])->toBeFalse();
+});
+
+it('parses response statuses without examples', function () {
+    expect($this->parser->parse("/**\n * @response 204\n * @response\n * @response 200\n */")['responses'])
+        ->toBe([['status' => 204], ['status' => 200]]);
+});
+
+it('rejects missing response files', function () {
+    $this->parser->parse("/**\n * @responseFile 200 missing/response.json\n */");
+})->throws(InvalidArgumentException::class, 'does not exist');
+
 it('parses single line PHPDoc and preserves Markdown emphasis', function () {
     expect($this->parser->parse('/** A summary. */')['summary'])->toBe('A summary.')
         ->and($this->parser->parse("/**\n * Summary.\n * **Details**\n */")['description'])->toBe('**Details**');

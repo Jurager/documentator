@@ -128,8 +128,17 @@ class OperationBuilder
         foreach ($information->doc['responses'] ?? [] as $response) {
             $status = $response['status'];
             $responses[$status] = ['description' => $this->description($status)];
-            if (! in_array($status, [204, 304], true)) {
-                $responses[$status]['content'] = ['application/json' => ['example' => $response['content']]];
+            if (in_array($status, [204, 304], true)) {
+                continue;
+            }
+
+            $generated = $format->response($information->resource, $information->data, $information->isCollection($method));
+            if (array_key_exists('content', $response)) {
+                // Documented examples share the media type of the generated responses.
+                $mediaType = array_key_first($generated['content'] ?? []) ?? 'application/json';
+                $responses[$status]['content'] = [$mediaType => ['example' => $response['content']]];
+            } elseif ($status < 300) {
+                $responses[$status] += $generated;
             }
         }
 
@@ -139,7 +148,7 @@ class OperationBuilder
                 'delete' => 204,
                 default => 200,
             };
-            $responses[$status] = ['description' => $status === 204 ? 'No Content' : $this->description($status)];
+            $responses[$status] = ['description' => $this->description($status)];
             if ($status !== 204) {
                 $responses[$status] = array_replace($responses[$status], $format->response(
                     $information->resource, $information->data, $information->isCollection($method),

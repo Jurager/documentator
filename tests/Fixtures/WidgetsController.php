@@ -30,6 +30,20 @@ class WidgetsController
     }
 
     /**
+     * Search widgets.
+     *
+     * @resource widgets
+     *
+     * @noAutoParams
+     *
+     * @queryParam q string required Search query.
+     */
+    public function search()
+    {
+        return AliasedResource::collection([]);
+    }
+
+    /**
      * @urlParam widget integer optional Widget identifier. Example: 42
      */
     public function show(Widget $widget): AliasedResource
@@ -48,6 +62,20 @@ class WidgetsController
     }
 
     public function destroy(Widget $widget): void {}
+
+    /**
+     * @response 200
+     * @response 404
+     */
+    public function modify(Widget $widget): AliasedResource
+    {
+        return new AliasedResource($widget);
+    }
+
+    /**
+     * @response 204
+     */
+    public function detach(Widget $widget): void {}
 
     /**
      * @unauthenticated
