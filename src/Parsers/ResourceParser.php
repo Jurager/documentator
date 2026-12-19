@@ -45,7 +45,8 @@ class ResourceParser
 
             $class = $this->source->resourceClass($method);
             if ($class !== null && $this->isResource($class)) {
-                return $class;
+                // A resource returning whatever it is given names no fields, the resource of that name may.
+                return ($this->parse($class)['attributes'] ?? []) !== [] ? $class : $this->guessResourceClass($resource, $namespaces) ?? $class;
             }
         }
 

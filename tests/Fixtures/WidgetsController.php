@@ -51,6 +51,12 @@ class WidgetsController
         return AliasedResource::make($widget);
     }
 
+    /** @resource widgets */
+    public function any()
+    {
+        return AnyResource::collection([]);
+    }
+
     public function store(WidgetRequest $request): AliasedResource
     {
         return new AliasedResource(null);

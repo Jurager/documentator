@@ -1,6 +1,7 @@
 <?php
 
 use Jurager\Documentator\Parsers\ResourceParser;
+use Jurager\Documentator\Tests\Fixtures\AnyResource;
 use Jurager\Documentator\Tests\Fixtures\Widget;
 use Jurager\Documentator\Tests\Fixtures\WidgetApiResource;
 use Jurager\Documentator\Tests\Fixtures\WidgetResource;
@@ -10,6 +11,12 @@ use Jurager\Documentator\Tests\Fixtures\WidgetView;
 it('discovers resources from return types constructors and static collection calls', function (string $method) {
     expect(app(ResourceParser::class)->find(new ReflectionMethod(WidgetsController::class, $method), 'widgets', []))->toBe(WidgetResource::class);
 })->with(['index', 'show', 'store', 'aliased']);
+
+it('reads the fields of the named resource when the returned one names none', function () {
+    $method = new ReflectionMethod(WidgetsController::class, 'any');
+    expect(app(ResourceParser::class)->find($method, 'widgets', ['Jurager\\Documentator\\Tests\\Fixtures']))->toBe(WidgetResource::class)
+        ->and(app(ResourceParser::class)->find($method, 'missing', []))->toBe(AnyResource::class);
+});
 
 it('parses resource attributes and relationships without executing them', function () {
     $data = app(ResourceParser::class)->parse(WidgetResource::class);
