@@ -13,6 +13,20 @@ it('derives tree and relationship filters sort and valid includes', function () 
         ->and($params[3]['description'])->toContain('owner', 'children', 'parent');
 });
 
+it('lists the names a request sorts by instead of the columns behind them', function () {
+    $model = new class extends Widget
+    {
+        public function sortableFields(): array
+        {
+            return ['id' => 'id', 'newest' => 'created_at'];
+        }
+    };
+
+    $sort = app(AutoParameterBuilder::class)->build(null, $model)[2];
+
+    expect($sort['description'])->toContain('`id`, `newest`')->not->toContain('created_at');
+});
+
 it('keeps includes but omits filters and sorting on single resource operations', function () {
     $params = app(AutoParameterBuilder::class)->build(WidgetResource::class, new Widget, false);
     expect(array_column($params, 'name'))->toBe(['include']);

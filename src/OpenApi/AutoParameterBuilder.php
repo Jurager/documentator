@@ -63,18 +63,21 @@ class AutoParameterBuilder
 
     protected function sortParam(Model $model): ?array
     {
-        $sortable = array_values($this->modelFields($model, 'sortableFields'));
+        $sortable = $this->modelFields($model, 'sortableFields');
 
         if (empty($sortable)) {
             return null;
         }
+
+        // `name => column` is sorted by its name.
+        $names = array_map(fn ($name, $column) => is_string($name) ? $name : $column, array_keys($sortable), $sortable);
 
         return [
             'name' => 'sort',
             'type' => 'string',
             'required' => false,
             'description' => __('documentator::documentator.sortable_fields', [
-                'fields' => implode(', ', array_map(fn ($field) => "`{$field}`", $sortable)),
+                'fields' => implode(', ', array_map(fn ($field) => "`{$field}`", $names)),
             ]),
         ];
     }
